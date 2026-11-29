@@ -135,11 +135,19 @@ Der Name unter `apps:` muss dem Dateinamen entsprechen. Nach einem Neustart steh
 **Run SQL** (`pyscript.sql_execute`) in den Entwicklerwerkzeugen zur Verfügung und lässt
 sich dort mit `SELECT 1` testen.
 
-Sobald die Aktion registriert ist, setzt die App die Entity `pyscript.ha_mysql` auf `ready`.
-Pyscript lädt seine Apps erst, nachdem Home Assistant gestartet ist — bis dahin gibt es
-`pyscript.sql_execute` noch nicht. Die Automation läuft deshalb nur, wenn
-`pyscript.ha_mysql` den Zustand `ready` hat; ohne diese Bedingung meldet Home Assistant nach
-jedem Neustart eine „unbekannte Aktion“.
+Die App meldet ihren Zustand über die Entity `pyscript.ha_mysql`:
+
+| Zustand | Bedeutung |
+|---------|-----------|
+| `starting` | App geladen, `pyscript.sql_execute` noch nicht registriert |
+| `ready` | Aktion verfügbar — erst dann laufen die Automationen |
+| `stopped` | App entladen (Herunterfahren oder Neuladen) |
+
+Seit Pyscript 2.x registriert Pyscript Aktionen erst, wenn Home Assistant fertig
+gestartet ist. Die App setzt `ready` deshalb erst, wenn sie `pyscript.sql_execute`
+tatsächlich vorfindet. Bleibt der Zustand auf `starting`, steht der Grund im Log.
+Die Automation läuft nur, wenn `pyscript.ha_mysql` den Zustand `ready` hat; ohne diese
+Bedingung meldet Home Assistant nach jedem Neustart eine „unbekannte Aktion“.
 
 Dasselbe gilt in umgekehrter Richtung: Beim Herunterfahren von Home Assistant und bei jedem
 Neuladen der App entfernt Pyscript die Aktion wieder. Die App setzt `pyscript.ha_mysql` dann

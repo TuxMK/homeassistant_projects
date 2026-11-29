@@ -166,11 +166,32 @@ fields:
     result["ok"] = True
     return result
 
-# Readiness flag: set only after the service above is registered. Pyscript loads
-# its apps after Home Assistant has started, so automations that fire early (on
-# startup, time patterns, state changes) gate on this entity instead of running
-# into an unknown action.
-state.set("pyscript.ha_mysql", "ready", friendly_name="SQL connector (ha_mysql)")
+# Readiness flag pyscript.ha_mysql - automations gate on `ready`.
+#
+# Module level code runs while the app is loaded, but since pyscript 2.x the
+# @service above is only registered later, when Home Assistant fires
+# EVENT_HOMEASSISTANT_STARTED (on a reload: right after loading). Setting `ready`
+# here would therefore open the gate too early. Module level only marks the app
+# as `starting` - this also replaces a stale `ready` left over by a reload.
+_FLAG = "pyscript.ha_mysql"
+_FLAG_NAME = "SQL connector (ha_mysql)"
+
+state.set(_FLAG, "starting", friendly_name=_FLAG_NAME)
+
+
+@time_trigger("startup")
+def _sql_connector_ready():
+    """Set the flag to `ready` once pyscript.sql_execute really exists.
+
+    Startup triggers and services are started as separate tasks in no fixed
+    order, so wait for the service instead of assuming it is already there.
+    """
+    for _ in range(120):
+        if service.has_service("pyscript", "sql_execute"):
+            state.set(_FLAG, "ready", friendly_name=_FLAG_NAME)
+            return
+        task.sleep(0.5)
+    log.error("ha_mysql: pyscript.sql_execute not registered after 60 s - flag stays 'starting'")
 
 
 @time_trigger("shutdown")
@@ -183,4 +204,4 @@ def _sql_connector_shutdown():
     sensors turning unavailable during shutdown would then run into an unknown
     action, and HA keeps that repair issue across the restart.
     """
-    state.set("pyscript.ha_mysql", "stopped", friendly_name="SQL connector (ha_mysql)")
+    state.set(_FLAG, "stopped", friendly_name=_FLAG_NAME)
