@@ -13,7 +13,7 @@ Blueprint fest verdrahtet, die angezeigten Werte sind nur Vorgaben. Dasselbe Blu
 lässt sich deshalb mehrfach verwenden, etwa mit getrennten Tabellen oder Intervallen je
 Sensorgruppe.
 
-**Version: 1.5**
+**Version: 1.6**
 
 ## Features
 
@@ -139,7 +139,13 @@ Sobald die Aktion registriert ist, setzt die App die Entity `pyscript.ha_mysql` 
 Pyscript lädt seine Apps erst, nachdem Home Assistant gestartet ist — bis dahin gibt es
 `pyscript.sql_execute` noch nicht. Die Automation läuft deshalb nur, wenn
 `pyscript.ha_mysql` den Zustand `ready` hat; ohne diese Bedingung meldet Home Assistant nach
-jedem Neustart eine „unbekannte Aktion“. Fehlt die Entity dauerhaft, ist die App nicht
+jedem Neustart eine „unbekannte Aktion“.
+
+Dasselbe gilt in umgekehrter Richtung: Beim Herunterfahren von Home Assistant und bei jedem
+Neuladen der App entfernt Pyscript die Aktion wieder. Die App setzt `pyscript.ha_mysql` dann
+auf `stopped`, damit Sweep-Läufe und Sensoren, die beim Stopp auf `unavailable` wechseln,
+nicht mehr ins Leere laufen. Zustandswechsel nach `unavailable`/`unknown` lösen die
+Automation ohnehin nicht aus. Fehlt die Entity dauerhaft, ist die App nicht
 geladen (Konfiguration unter `apps:`, `allow_all_imports`, PyMySQL im Log prüfen).
 
 ## Installation

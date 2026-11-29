@@ -3,7 +3,7 @@ blueprint:
   description: >
     # Metrics Archive (MariaDB) — archive sensor records
 
-    **Version: 1.5**
+    **Version: 1.6**
 
 
     Writes sensor values into a dedicated MariaDB database through the pyscript
@@ -165,15 +165,22 @@ mode: single
 max_exceeded: silent
 
 triggers:
+  # Ignore transitions to unavailable/unknown: they carry no value to archive
+  # and arrive in bulk while Home Assistant shuts down
   - trigger: state
     entity_id: !input entities
+    not_to:
+      - unavailable
+      - unknown
     id: change
   - trigger: time_pattern
     seconds: !input sweep_seconds
     id: sweep
 
-# Pyscript loads its apps only after Home Assistant has started - until then
-# pyscript.sql_execute does not exist and every run would fail as unknown action
+# Pyscript loads its apps only after Home Assistant has started and unloads them
+# on shutdown/reload - outside that window pyscript.sql_execute does not exist and
+# every run would fail as unknown action. The app sets `ready` after loading and
+# `stopped` when it is unloaded.
 conditions:
   - condition: state
     entity_id: pyscript.ha_mysql

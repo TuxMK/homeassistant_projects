@@ -15,7 +15,9 @@ Warum sich die Partitionierung lohnt, steht dort unter
 - Entfernt alte Partitionen in konstanter Zeit statt mit einem langen `DELETE`
 - Idempotent: Was schon existiert, bleibt unangetastet, verpasste Läufe holt der nächste nach
 - Läuft täglich und zusätzlich nach jedem Neustart von Home Assistant — sobald die
-  Pyscript-App geladen ist (`pyscript.ha_mysql` = `ready`), nicht schon beim Start selbst
+  Pyscript-App geladen ist (`pyscript.ha_mysql` = `ready`), nicht schon beim Start selbst.
+  Weil die App beim Entladen auf `stopped` zurückschaltet, läuft die Pflege auch nach jedem
+  Neuladen der App — harmlos dank Idempotenz, ein dabei verpasster Lauf wird so nachgeholt
 - Ändert nichts, solange die Tabelle nicht partitioniert ist — meldet das nur
 
 ## Was ein Lauf macht

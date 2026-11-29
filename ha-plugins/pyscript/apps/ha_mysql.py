@@ -171,3 +171,16 @@ fields:
 # startup, time patterns, state changes) gate on this entity instead of running
 # into an unknown action.
 state.set("pyscript.ha_mysql", "ready", friendly_name="SQL connector (ha_mysql)")
+
+
+@time_trigger("shutdown")
+def _sql_connector_shutdown():
+    """Clear the readiness flag when the app is unloaded.
+
+    Pyscript removes pyscript.sql_execute on Home Assistant shutdown and on every
+    app reload, but a state set with state.set stays behind. Without this, the
+    flag would still read `ready` while the action is gone - time patterns and
+    sensors turning unavailable during shutdown would then run into an unknown
+    action, and HA keeps that repair issue across the restart.
+    """
+    state.set("pyscript.ha_mysql", "stopped", friendly_name="SQL connector (ha_mysql)")
