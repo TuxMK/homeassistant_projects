@@ -1,0 +1,93 @@
+# Heat pump widget for the overview dashboard
+# Shows what the heat pump is doing right now and links to the heating view.
+# Hold: heat up the hot water once (asks first).
+#
+# Requirements:
+# - ViCare integration
+# - Mushroom Cards and card-mod (install via HACS)
+# - optional: pyscript.vicare_schedule_heating (time after "Aus bis")
+#
+# The order of the states below is the same in secondary, icon and color.
+
+type: custom:mushroom-template-card
+primary: Heizung
+secondary: |
+  {# Next start of the time program, only if it is less than a day away #}
+  {% set ns = namespace(next='', active=false) %}
+  {% set plan = state_attr('pyscript.vicare_schedule_heating', 'entries') %}
+  {% if plan is mapping and is_state('climate.holzhaus_technikraum_abstellkammer_heizung_holzhaus_heizung', 'auto') %}
+    {% set days = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'] %}
+    {% set time = now().strftime('%H:%M') %}
+    {% set today = plan.get(days[now().weekday()], []) %}
+    {% set tomorrow = plan.get(days[(now().weekday() + 1) % 7], []) %}
+    {% for s in today if s.start <= time < s.end %}{% set ns.active = true %}{% endfor %}
+    {% set starts = (today | map(attribute='start') | select('gt', time) | sort)
+                   + (tomorrow | map(attribute='start') | select('le', time) | sort) %}
+    {% if starts and not ns.active %}{% set ns.next = ' bis ' ~ starts[0] %}{% endif %}
+  {% endif %}
+  {% set status %}
+  {% if states('binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressor') not in ['on', 'off'] %}Keine Verbindung
+  {% elif states('sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressorphase') in ['defrost', 'passive_defrost'] %}Taut ab
+  {% elif is_state('binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_einmalige_ladung', 'on') %}Warmwasser-Boost
+  {% elif is_state('binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_ww_aufladung', 'on') %}Warmwasser wird erwärmt
+  {% elif is_state('binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressor', 'on') %}Haus wird geheizt
+  {% elif is_state_attr('climate.holzhaus_technikraum_abstellkammer_heizung_holzhaus_heizung', 'active_vicare_program', 'standby') %}Aus{{ ns.next }}
+  {% else %}Bereit{% endif %}
+  {% endset %}
+  {% set out = states('sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_aussentemperatur') | float(none) %}
+  {% set water = states('sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_ww_speichertemperatur') | float(none) %}
+  {{ status | trim }}
+  Außen {{ '–' if out is none else out | round(0) | int }} °C · Wasser {{ '–' if water is none else water | round(0) | int }} °C
+icon: |
+  {% if states('binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressor') not in ['on', 'off'] %}mdi:alert
+  {% elif states('sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressorphase') in ['defrost', 'passive_defrost'] %}mdi:snowflake-melt
+  {% elif is_state('binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_einmalige_ladung', 'on') %}mdi:heat-wave
+  {% elif is_state('binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_ww_aufladung', 'on') %}mdi:shower-head
+  {% elif is_state('binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressor', 'on') %}mdi:radiator
+  {% elif is_state_attr('climate.holzhaus_technikraum_abstellkammer_heizung_holzhaus_heizung', 'active_vicare_program', 'standby') %}mdi:weather-night
+  {% else %}mdi:heat-pump{% endif %}
+color: |
+  {% if states('binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressor') not in ['on', 'off'] %}red
+  {% elif states('sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressorphase') in ['defrost', 'passive_defrost'] %}light-blue
+  {% elif is_state('binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_einmalige_ladung', 'on') %}deep-orange
+  {% elif is_state('binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_ww_aufladung', 'on') %}orange
+  {% elif is_state('binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressor', 'on') %}red
+  {% elif is_state_attr('climate.holzhaus_technikraum_abstellkammer_heizung_holzhaus_heizung', 'active_vicare_program', 'standby') %}blue-grey
+  {% else %}green{% endif %}
+# Fan while the heat pump is running
+badge_icon: |
+  {% if is_state('binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressor', 'on')
+     and states('sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressorphase') not in ['defrost', 'passive_defrost'] %}mdi:fan{% endif %}
+badge_color: green
+multiline_secondary: true
+features_position: bottom
+tap_action:
+  action: navigate
+  navigation_path: /lovelace/heizung
+hold_action:
+  action: perform-action
+  perform_action: button.press
+  target:
+    entity_id: button.holzhaus_technikraum_abstellkammer_heizung_holzhaus_einmalige_ladung_aktivieren
+  confirmation:
+    text: Warmwasser jetzt einmalig aufheizen?
+grid_options:
+  columns: 6
+  rows: 2
+# Spinning fan, pulsing icon during the boost
+card_mod:
+  style: |
+    ha-tile-badge {
+      animation: spin 2s linear infinite;
+    }
+    {% if is_state('binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_einmalige_ladung', 'on') %}
+    ha-tile-icon {
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+    {% endif %}
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes pulse {
+      50% { opacity: 0.4; }
+    }

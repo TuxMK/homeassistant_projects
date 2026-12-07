@@ -1,0 +1,846 @@
+# Simple heat pump dashboard for everyday use, expert settings open as a pop-up
+#
+# Single view: paste into the YAML editor of a new view (edit view > edit in YAML).
+#
+# Requirements (via HACS):
+# - Bubble Card 3.2 or newer (explanation and expert pop-ups)
+# - Custom Card Features (hot water buttons)
+# - Mushroom (flow/return badge)
+# - card-mod (dial colors, height of the graphic)
+#
+# Also needed for the time programs:
+# - www/vicare-schedule-card.js (dashboard resource)
+# - ha-plugins/pyscript/vicare_schedule.py
+
+title: Heizung
+path: heizung
+icon: mdi:home-thermometer
+type: sections
+max_columns: 3
+header:
+  card:
+    type: markdown
+    text_only: true
+    content: <h1>🔴 Heizungs-Steuerung</h1>
+badges:
+  - type: entity
+    entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_aussentemperatur
+    name: Draußen
+    icon: mdi:thermometer
+    color: blue
+    show_name: true
+    show_state: true
+    show_icon: true
+  - type: entity
+    entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_ww_speichertemperatur
+    name: Warmwasser
+    icon: mdi:water-thermometer
+    color: red
+    show_name: true
+    show_state: true
+    show_icon: true
+  # Two values in one badge (needs Mushroom)
+  - type: custom:mushroom-template-badge
+    entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_sekundarkreis_vorlauftemperatur
+    label: Vorlauf / Rücklauf
+    icon: mdi:swap-horizontal
+    color: orange
+    content: >-
+      {% set v = states('sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_sekundarkreis_vorlauftemperatur') | float(none) %}
+      {% set r = states('sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_rucklauftemperatur') | float(none) %}
+      {{ '–' if v is none else (v | round(1) | string).replace('.', ',') }} /
+      {{ '–' if r is none else (r | round(1) | string).replace('.', ',') }} °C
+    tap_action:
+      action: navigate
+      navigation_path: "#verlauf"
+  - type: entity
+    entity: binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressor
+    name: Wärmepumpe
+    icon: mdi:heat-pump
+    color: green
+    show_name: true
+    show_state: true
+    show_icon: true
+  # Only shown during a one-time hot water charge
+  - type: entity
+    entity: binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_einmalige_ladung
+    name: Boost
+    icon: mdi:heat-wave
+    color: deep-orange
+    show_name: true
+    show_state: true
+    show_icon: true
+    visibility:
+      - condition: state
+        entity: binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_einmalige_ladung
+        state: "on"
+sections:
+  - type: grid
+    cards:
+      - type: heading
+        heading: Was passiert gerade?
+        icon: mdi:eye
+        heading_style: title
+      # Inline SVG graphic; the overlays are shown only while the part is running
+      - type: picture-elements
+        image: "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20600%20520'%20width='600'%20height='520'%3E%3Crect%20width='600'%20height='520'%20fill='%23e3f2fd'/%3E%3Cpath%20d='M0%20490H600V520H0z'%20fill='%23c5dfb8'/%3E%3Cpath%20d='M205%20140L400%2020L595%20140z'%20fill='%23b5654a'/%3E%3Crect%20x='225'%20y='140'%20width='350'%20height='350'%20fill='%23fffdf7'/%3E%3Cg%20fill='none'%20stroke='%23b0bec5'%20stroke-width='10'%20stroke-linejoin='round'%3E%3Cpath%20d='M160%20312H205V250H265'/%3E%3Cpath%20d='M160%20345H240V400H430V235H450'/%3E%3Cpath%20d='M497%20290V455H200V378H160'/%3E%3C/g%3E%3Cg%20transform='translate(0%20140)'%3E%3Crect%20x='30'%20y='150'%20width='130'%20height='115'%20rx='10'%20fill='%2378909c'/%3E%3Ccircle%20cx='85'%20cy='207'%20r='44'%20fill='%23455a64'/%3E%3Cg%20fill='%2390a4ae'%3E%3Cellipse%20cx='85'%20cy='207'%20rx='38'%20ry='7'/%3E%3Cellipse%20cx='85'%20cy='207'%20rx='7'%20ry='38'/%3E%3C/g%3E%3C/g%3E%3Crect%20x='265'%20y='195'%20width='90'%20height='110'%20rx='18'%20fill='%23bbdefb'%20stroke='%2364b5f6'%20stroke-width='4'/%3E%3Cg%20fill='%23cfd8dc'%20stroke='%2390a4ae'%20stroke-width='2'%3E%3Crect%20x='450'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='469'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='488'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='507'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='526'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3C/g%3E%3Ctext%20x='95'%20y='130'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EDrau%C3%9Fen%3C/text%3E%3Ctext%20x='95'%20y='430'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EW%C3%A4rmepumpe%3C/text%3E%3Ctext%20x='310'%20y='182'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EWarmwasser%3C/text%3E%3Ctext%20x='497'%20y='182'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EHeizung%3C/text%3E%3Ctext%20x='283'%20y='386'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EVorlauf%3C/text%3E%3Ctext%20x='283'%20y='441'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3ER%C3%BCcklauf%3C/text%3E%3C/svg%3E"
+        grid_options:
+          columns: full
+          rows: 7
+        # Center the graphic, sky and lawn fill the remaining height (needs card-mod)
+        card_mod:
+          style: |
+            ha-card {
+              height: 100%;
+              display: flex;
+              flex-direction: column;
+              justify-content: center;
+              background: linear-gradient(#e3f2fd 50%, #c5dfb8 50%);
+            }
+        elements:
+          - type: conditional
+            conditions:
+              - entity: binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressor
+                state: "on"
+              - entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressorphase
+                state_not:
+                  - defrost
+                  - passive_defrost
+            elements:
+              - type: image
+                image: "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20600%20520'%20width='600'%20height='520'%3E%3Cg%20transform='translate(0%20140)'%3E%3Ccircle%20cx='85'%20cy='207'%20r='44'%20fill='%232e7d32'/%3E%3Cg%20fill='%23c8e6c9'%3E%3Cellipse%20cx='85'%20cy='207'%20rx='38'%20ry='8'/%3E%3Cellipse%20cx='85'%20cy='207'%20rx='8'%20ry='38'/%3E%3CanimateTransform%20attributeName='transform'%20type='rotate'%20from='0%2085%20207'%20to='360%2085%20207'%20dur='2s'%20repeatCount='indefinite'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E"
+                tap_action:
+                  action: none
+                style:
+                  top: 50%
+                  left: 50%
+                  width: 100%
+                  pointer-events: none
+          - type: conditional
+            conditions:
+              - entity: binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_ww_aufladung
+                state: "on"
+            elements:
+              - type: image
+                image: "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20600%20520'%20width='600'%20height='520'%3E%3Cpath%20d='M160%20312H205V250H265'%20fill='none'%20stroke='%23fb8c00'%20stroke-width='10'%20stroke-linejoin='round'/%3E%3Cpath%20d='M160%20312H205V250H265'%20fill='none'%20stroke='%23fff'%20stroke-width='4'%20stroke-dasharray='8%2016'%20stroke-linejoin='round'%3E%3Canimate%20attributeName='stroke-dashoffset'%20from='24'%20to='0'%20dur='1s'%20repeatCount='indefinite'/%3E%3C/path%3E%3C/svg%3E"
+                tap_action:
+                  action: none
+                style:
+                  top: 50%
+                  left: 50%
+                  width: 100%
+                  pointer-events: none
+          - type: conditional
+            conditions:
+              - entity: binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_heizkreisumwalzpumpe
+                state: "on"
+            elements:
+              - type: image
+                image: "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20600%20520'%20width='600'%20height='520'%3E%3Cpath%20d='M160%20345H240V400H430V235H450'%20fill='none'%20stroke='%23e53935'%20stroke-width='10'%20stroke-linejoin='round'/%3E%3Cpath%20d='M160%20345H240V400H430V235H450'%20fill='none'%20stroke='%23fff'%20stroke-width='4'%20stroke-dasharray='8%2016'%20stroke-linejoin='round'%3E%3Canimate%20attributeName='stroke-dashoffset'%20from='24'%20to='0'%20dur='1s'%20repeatCount='indefinite'/%3E%3C/path%3E%3Cpath%20d='M497%20290V455H200V378H160'%20fill='none'%20stroke='%231e88e5'%20stroke-width='10'%20stroke-linejoin='round'/%3E%3Cpath%20d='M497%20290V455H200V378H160'%20fill='none'%20stroke='%23fff'%20stroke-width='4'%20stroke-dasharray='8%2016'%20stroke-linejoin='round'%3E%3Canimate%20attributeName='stroke-dashoffset'%20from='24'%20to='0'%20dur='1s'%20repeatCount='indefinite'/%3E%3C/path%3E%3C/svg%3E"
+                tap_action:
+                  action: none
+                style:
+                  top: 50%
+                  left: 50%
+                  width: 100%
+                  pointer-events: none
+          - type: conditional
+            conditions:
+              - entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressorphase
+                state:
+                  - defrost
+                  - passive_defrost
+            elements:
+              - type: image
+                image: "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20600%20520'%20width='600'%20height='520'%3E%3Cg%20transform='translate(0%20140)'%3E%3Crect%20x='30'%20y='150'%20width='130'%20height='115'%20rx='10'%20fill='%23e1f5fe'%20opacity='.55'/%3E%3Cellipse%20cx='48'%20cy='158'%20rx='9'%20ry='12'%20fill='%23fff'%20stroke='%2390caf9'%3E%3Canimate%20attributeName='cy'%20values='158;258'%20dur='3s'%20begin='-0s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='rx'%20values='9;3'%20dur='3s'%20begin='-0s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='ry'%20values='12;5'%20dur='3s'%20begin='-0s'%20repeatCount='indefinite'/%3E%3C/ellipse%3E%3Cellipse%20cx='75'%20cy='158'%20rx='11'%20ry='14'%20fill='%23fff'%20stroke='%2390caf9'%3E%3Canimate%20attributeName='cy'%20values='158;258'%20dur='3s'%20begin='-1.3s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='rx'%20values='11;3'%20dur='3s'%20begin='-1.3s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='ry'%20values='14;5'%20dur='3s'%20begin='-1.3s'%20repeatCount='indefinite'/%3E%3C/ellipse%3E%3Cellipse%20cx='100'%20cy='158'%20rx='8'%20ry='11'%20fill='%23fff'%20stroke='%2390caf9'%3E%3Canimate%20attributeName='cy'%20values='158;258'%20dur='3s'%20begin='-0.6s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='rx'%20values='8;3'%20dur='3s'%20begin='-0.6s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='ry'%20values='11;5'%20dur='3s'%20begin='-0.6s'%20repeatCount='indefinite'/%3E%3C/ellipse%3E%3Cellipse%20cx='122'%20cy='158'%20rx='10'%20ry='13'%20fill='%23fff'%20stroke='%2390caf9'%3E%3Canimate%20attributeName='cy'%20values='158;258'%20dur='3s'%20begin='-1.9s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='rx'%20values='10;3'%20dur='3s'%20begin='-1.9s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='ry'%20values='13;5'%20dur='3s'%20begin='-1.9s'%20repeatCount='indefinite'/%3E%3C/ellipse%3E%3Cellipse%20cx='145'%20cy='158'%20rx='8'%20ry='11'%20fill='%23fff'%20stroke='%2390caf9'%3E%3Canimate%20attributeName='cy'%20values='158;258'%20dur='3s'%20begin='-2.5s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='rx'%20values='8;3'%20dur='3s'%20begin='-2.5s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='ry'%20values='11;5'%20dur='3s'%20begin='-2.5s'%20repeatCount='indefinite'/%3E%3C/ellipse%3E%3Cpath%20d='M24%20156Q26%20138%2048%20142Q60%20128%2082%20138Q102%20126%20122%20139Q146%20132%20166%20156Q156%20166%20146%20157Q134%20172%20122%20158Q108%20168%2096%20157Q82%20172%2070%20158Q56%20168%2046%20157Q34%20166%2024%20156z'%20fill='%23fff'%20stroke='%2390caf9'%20stroke-width='2'/%3E%3Ccircle%20cx='50'%20cy='266'%20r='4'%20fill='%2342a5f5'%3E%3Canimate%20attributeName='cy'%20values='266;346'%20dur='1.4s'%20begin='-0s'%20repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle%20cx='95'%20cy='266'%20r='4'%20fill='%2342a5f5'%3E%3Canimate%20attributeName='cy'%20values='266;346'%20dur='1.4s'%20begin='-0.5s'%20repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle%20cx='140'%20cy='266'%20r='4'%20fill='%2342a5f5'%3E%3Canimate%20attributeName='cy'%20values='266;346'%20dur='1.4s'%20begin='-0.9s'%20repeatCount='indefinite'/%3E%3C/circle%3E%3Crect%20x='42'%20y='297'%20width='106'%20height='28'%20rx='14'%20fill='%231e88e5'/%3E%3Ctext%20x='95'%20y='317'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='18'%20fill='%23fff'%3Etaut%20ab%3C/text%3E%3C/g%3E%3C/svg%3E"
+                tap_action:
+                  action: none
+                style:
+                  top: 50%
+                  left: 50%
+                  width: 100%
+                  pointer-events: none
+          # One-time charge, no matter whether started here, by evcc or in the app
+          - type: conditional
+            conditions:
+              - entity: binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_einmalige_ladung
+                state: "on"
+            elements:
+              - type: image
+                image: "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20600%20520'%20width='600'%20height='520'%3E%3Crect%20x='265'%20y='195'%20width='90'%20height='110'%20rx='18'%20fill='none'%20stroke='%23f4511e'%20stroke-width='6'%3E%3Canimate%20attributeName='stroke-opacity'%20values='1;.25;1'%20dur='1.6s'%20repeatCount='indefinite'/%3E%3C/rect%3E%3Crect%20x='272'%20y='314'%20width='76'%20height='30'%20rx='15'%20fill='%23f4511e'/%3E%3Ctext%20x='310'%20y='336'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20font-weight='bold'%20fill='%23fff'%3EBoost%3C/text%3E%3C/svg%3E"
+                tap_action:
+                  action: none
+                style:
+                  top: 50%
+                  left: 50%
+                  width: 100%
+                  pointer-events: none
+          - type: state-label
+            entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_aussentemperatur
+            style:
+              left: 15.8%
+              top: 30.4%
+              color: "#1a237e"
+              font-size: 16px
+              font-weight: bold
+          - type: state-label
+            entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_ww_speichertemperatur
+            style:
+              left: 51.7%
+              top: 48.1%
+              color: "#1a237e"
+              font-size: 16px
+              font-weight: bold
+          - type: state-label
+            entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_sekundarkreis_vorlauftemperatur
+            style:
+              left: 62.2%
+              top: 73.1%
+              color: "#1a237e"
+              font-size: 16px
+              font-weight: bold
+          - type: state-label
+            entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_rucklauftemperatur
+            style:
+              left: 62.2%
+              top: 83.7%
+              color: "#1a237e"
+              font-size: 16px
+              font-weight: bold
+          - type: conditional
+            conditions:
+              - entity: binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressor
+                state_not:
+                  - "on"
+                  - "off"
+            elements:
+              - type: image
+                image: "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20600%20520'%20width='600'%20height='520'%3E%3Cg%20transform='translate(0%2065)'%3E%3Crect%20x='140'%20y='165'%20width='320'%20height='60'%20rx='30'%20fill='%23c62828'/%3E%3Ctext%20x='300'%20y='203'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='24'%20fill='%23fff'%3EKeine%20aktuellen%20Daten%3C/text%3E%3C/g%3E%3C/svg%3E"
+                tap_action:
+                  action: none
+                style:
+                  top: 50%
+                  left: 50%
+                  width: 100%
+                  pointer-events: none
+          # Opens the explanation pop-up at the end of this file
+          - type: image
+            image: "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20150%2044'%20width='150'%20height='44'%3E%3Crect%20x='1'%20y='1'%20width='148'%20height='42'%20rx='21'%20fill='%23fff'%20stroke='%231e88e5'%20stroke-width='2'/%3E%3Ccircle%20cx='24'%20cy='22'%20r='12'%20fill='%231e88e5'/%3E%3Ctext%20x='24'%20y='29'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='19'%20font-weight='bold'%20fill='%23fff'%3E%3F%3C/text%3E%3Ctext%20x='91'%20y='29'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%231565c0'%3EErkl%C3%A4rung%3C/text%3E%3C/svg%3E"
+            title: Erklärung
+            tap_action:
+              action: navigate
+              navigation_path: "#erklaerung"
+            style:
+              left: 17%
+              top: 9%
+              width: 28%
+          # Opens the temperature history pop-up
+          - type: image
+            image: "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20122%2044'%20width='122'%20height='44'%3E%3Crect%20x='1'%20y='1'%20width='120'%20height='42'%20rx='21'%20fill='%23fff'%20stroke='%231e88e5'%20stroke-width='2'/%3E%3Ccircle%20cx='24'%20cy='22'%20r='12'%20fill='%231e88e5'/%3E%3Cpath%20d='M17%2026L22%2020L26%2024L31%2017'%20fill='none'%20stroke='%23fff'%20stroke-width='2.5'%20stroke-linecap='round'%20stroke-linejoin='round'/%3E%3Ctext%20x='77'%20y='29'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%231565c0'%3EVerlauf%3C/text%3E%3C/svg%3E"
+            title: Verlauf
+            tap_action:
+              action: navigate
+              navigation_path: "#verlauf"
+            style:
+              left: 87%
+              top: 9%
+              width: 22.8%
+          # Invisible tap area over the heat pump, opens its history
+          - type: image
+            entity: binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressor
+            image: "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20140%20150'%20width='140'%20height='150'/%3E"
+            title: Wärmepumpe
+            tap_action:
+              action: more-info
+            style:
+              left: 15.8%
+              top: 69.2%
+              width: 23.3%
+              cursor: pointer
+
+  - type: grid
+    cards:
+      - type: heading
+        heading: Heizung
+        icon: mdi:radiator
+        heading_style: title
+      # Thermostat with a calendar icon in the corner (vicare-schedule-card.js)
+      - type: custom:vicare-corner-card
+        icon: mdi:calendar-clock
+        title: Zeitplan Heizung
+        navigation_path: "#zeitplan-heizung"
+        # Labels the preset dropdown, which is empty in standby
+        standby:
+          entity: climate.holzhaus_technikraum_abstellkammer_heizung_holzhaus_heizung
+        grid_options:
+          columns: full
+          rows: 7
+        card:
+          type: thermostat
+          entity: climate.holzhaus_technikraum_abstellkammer_heizung_holzhaus_heizung
+          name: Heizkreis
+          features:
+            - type: climate-hvac-modes
+            - type: climate-preset-modes
+              style: dropdown
+          # Dial color (needs card-mod)
+          card_mod:
+            style: |
+              ha-card {
+                --state-climate-active-color: #e53935;
+                --state-climate-heat-color: #e53935;
+                --state-climate-auto-color: #e53935;
+                --state-climate-heat_cool-color: #e53935;
+              }
+
+  - type: grid
+    cards:
+      - type: heading
+        heading: Warmwasser
+        icon: mdi:shower-head
+        heading_style: title
+      # Thermostat with a calendar icon in the corner (vicare-schedule-card.js)
+      - type: custom:vicare-corner-card
+        icon: mdi:calendar-clock
+        title: Zeitplan Warmwasser
+        navigation_path: "#zeitplan-warmwasser"
+        grid_options:
+          columns: full
+          rows: 7
+        card:
+          type: thermostat
+          entity: water_heater.holzhaus_technikraum_abstellkammer_heizung_holzhaus_warmwasser
+          name: Warmwasser
+          # Two rows like the heating card, so both dials get the same size
+          features:
+            - type: custom:service-call
+              entries:
+                - type: button
+                  label: Jetzt aufheizen
+                  icon: mdi:heat-wave
+                  # Icon to the left of the label instead of above it
+                  styles: &zeile |
+                    :host {
+                      flex-flow: row !important;
+                      place-content: center !important;
+                      gap: 8px;
+                    }
+                    .label {
+                      width: auto !important;
+                      font-size: 14px !important;
+                    }
+                  tap_action:
+                    action: perform-action
+                    perform_action: button.press
+                    target:
+                      entity_id: button.holzhaus_technikraum_abstellkammer_heizung_holzhaus_einmalige_ladung_aktivieren
+            - type: custom:service-call
+              entries:
+                - type: button
+                  label: Stoppen
+                  icon: mdi:stop
+                  styles: *zeile
+                  tap_action:
+                    action: perform-action
+                    perform_action: button.press
+                    target:
+                      entity_id: button.holzhaus_technikraum_abstellkammer_heizung_holzhaus_einmalige_ladung_deaktivieren
+          # Dial color (needs card-mod)
+          card_mod:
+            style: |
+              ha-card {
+                --state-water_heater-active-color: #1e88e5;
+                --state-water_heater-on-color: #1e88e5;
+                --state-water_heater-eco-color: #1e88e5;
+                --state-water_heater-electric-color: #1e88e5;
+                --state-water_heater-gas-color: #1e88e5;
+                --state-water_heater-heat_pump-color: #1e88e5;
+                --state-water_heater-high_demand-color: #1e88e5;
+                --state-water_heater-performance-color: #1e88e5;
+              }
+
+  - type: grid
+    column_span: 3
+    cards:
+      # Horizontal stack: both buttons share the width evenly on every screen
+      - type: horizontal-stack
+        grid_options:
+          columns: full
+        cards:
+          # A tile needs an entity, it is not shown
+          - type: tile
+            entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_aussentemperatur
+            name: Expertenmodus
+            icon: mdi:cog
+            color: primary
+            hide_state: true
+            tap_action: &experten
+              action: navigate
+              navigation_path: "#experten"
+            icon_tap_action: *experten
+          - type: tile
+            entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_aussentemperatur
+            name: Aktualisieren
+            icon: mdi:refresh
+            color: primary
+            hide_state: true
+            tap_action: &aktualisieren
+              action: perform-action
+              perform_action: homeassistant.update_entity
+              data:
+                entity_id:
+                  - sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_aussentemperatur
+                  - binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressor
+                  - binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_heizkreisumwalzpumpe
+                  - binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_ww_aufladung
+                  - binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_einmalige_ladung
+                  - binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_ww_zirkulationspumpe
+                  - climate.holzhaus_technikraum_abstellkammer_heizung_holzhaus_heizung
+                  - water_heater.holzhaus_technikraum_abstellkammer_heizung_holzhaus_warmwasser
+                  - number.holzhaus_technikraum_abstellkammer_heizung_holzhaus_reduzierte_temperatur
+                  - number.holzhaus_technikraum_abstellkammer_heizung_holzhaus_normaltemperatur
+                  - number.holzhaus_technikraum_abstellkammer_heizung_holzhaus_komforttemperatur
+                  - number.holzhaus_technikraum_abstellkammer_heizung_holzhaus_steigung_der_heizkurve
+                  - number.holzhaus_technikraum_abstellkammer_heizung_holzhaus_verschiebung_der_heizkurve
+            icon_tap_action: *aktualisieren
+      # Expert pop-up, hidden until the button above is tapped
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: "#experten"
+        button_type: name
+        name: Expertenmodus
+        icon: mdi:cog
+        cards:
+          # One stack per area; from the second on, a line above the heading separates it
+          - type: vertical-stack
+            grid_options:
+              columns: full
+            cards:
+              - type: markdown
+                text_only: true
+                content: |
+                  ## <ha-icon icon="mdi:tune-variant"></ha-icon> Heizung einstellen
+              - type: markdown
+                content: >-
+                  ⚠️ Diese Werte beeinflussen Komfort und Stromverbrauch. Bitte nur
+                  ändern, wenn du weißt, was sie bewirken.
+                card_mod:
+                  style: &abstand |
+                    ha-card {
+                      margin-bottom: 8px;
+                    }
+              - type: entities
+                title: Solltemperaturen
+                entities:
+                  - entity: number.holzhaus_technikraum_abstellkammer_heizung_holzhaus_reduzierte_temperatur
+                    name: Reduziert
+                  - entity: number.holzhaus_technikraum_abstellkammer_heizung_holzhaus_normaltemperatur
+                    name: Normal
+                  - entity: number.holzhaus_technikraum_abstellkammer_heizung_holzhaus_komforttemperatur
+                    name: Komfort
+                card_mod:
+                  style: *abstand
+              - type: entities
+                title: Heizkurve
+                entities:
+                  - entity: number.holzhaus_technikraum_abstellkammer_heizung_holzhaus_steigung_der_heizkurve
+                    name: Steigung
+                  - entity: number.holzhaus_technikraum_abstellkammer_heizung_holzhaus_verschiebung_der_heizkurve
+                    name: Verschiebung
+                card_mod:
+                  style: *abstand
+          # One stack per area; from the second on, a line above the heading separates it
+          - type: vertical-stack
+            grid_options:
+              columns: full
+            cards:
+              - type: markdown
+                text_only: true
+                content: |
+                  <br>
+
+                  ---
+
+                  <br>
+
+                  ## <ha-icon icon="mdi:gauge"></ha-icon> Technische Werte
+              - type: grid
+                columns: 2
+                square: false
+                cards:
+                  - type: tile
+                    entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_sekundarkreis_vorlauftemperatur
+                    name: Vorlauf
+                    icon: mdi:thermometer-chevron-up
+                  - type: tile
+                    entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_rucklauftemperatur
+                    name: Rücklauf
+                    icon: mdi:thermometer-chevron-down
+                  - type: tile
+                    entity: binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressor
+                    name: Verdichter
+                    icon: mdi:heat-pump
+                  - type: tile
+                    entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_verdichtermodulation
+                    name: Modulation
+                    icon: mdi:gauge
+                  - type: tile
+                    entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressorphase
+                    name: Verdichterphase
+                    icon: mdi:state-machine
+                  - type: tile
+                    entity: binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_heizkreisumwalzpumpe
+                    name: Heizkreispumpe
+                    icon: mdi:pump
+                  - type: tile
+                    entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_ww_speichertemperatur_oben
+                    name: Speicher oben
+                    icon: mdi:thermometer-water
+                  - type: tile
+                    entity: binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_ww_zirkulationspumpe
+                    name: Zirkulationspumpe
+                    icon: mdi:pump
+                  - type: tile
+                    entity: binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_ww_aufladung
+                    name: Aufladung
+                    icon: mdi:water-boiler
+                  - type: tile
+                    entity: binary_sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_einmalige_ladung
+                    name: Einmal-Ladung
+                    icon: mdi:water-plus
+          # One stack per area; from the second on, a line above the heading separates it
+          - type: vertical-stack
+            grid_options:
+              columns: full
+            cards:
+              - type: markdown
+                text_only: true
+                content: |
+                  <br>
+
+                  ---
+
+                  <br>
+
+                  ## <ha-icon icon="mdi:chart-line"></ha-icon> Verlauf und Statistik
+              - type: history-graph
+                title: Temperaturen (24 h)
+                hours_to_show: 24
+                entities: &temperaturen
+                  - entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_aussentemperatur
+                    name: Außen
+                  - entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_sekundarkreis_vorlauftemperatur
+                    name: Vorlauf
+                  - entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_ww_speichertemperatur
+                    name: Warmwasser
+                card_mod:
+                  style: *abstand
+              - type: statistics-graph
+                title: Verdichter pro Tag (Starts und Stunden)
+                chart_type: bar
+                period: day
+                days_to_show: 14
+                stat_types:
+                  - change
+                entities:
+                  - entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressorstarts
+                    name: Starts
+                  - entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressorbetriebsstunden
+                    name: Stunden
+                card_mod:
+                  style: *abstand
+              - type: grid
+                columns: 2
+                square: false
+                cards:
+                  - type: tile
+                    entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressorstarts
+                    name: Verdichterstarts
+                    icon: mdi:counter
+                  - type: tile
+                    entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_kompressorbetriebsstunden
+                    name: Verdichterstunden
+                    icon: mdi:timer-outline
+                  - type: tile
+                    entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_leistungszahl
+                    name: Leistungszahl gesamt
+                    icon: mdi:chart-line
+                  - type: tile
+                    entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_leistungszahl_heizung
+                    name: Leistungszahl Heizung
+                    icon: mdi:chart-line
+                  - type: tile
+                    entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_leistungszahl_warmwasserbereitung
+                    name: Leistungszahl Warmwasser
+                    icon: mdi:chart-line
+          # One stack per area; from the second on, a line above the heading separates it
+          - type: vertical-stack
+            grid_options:
+              columns: full
+            cards:
+              - type: markdown
+                text_only: true
+                content: |
+                  <br>
+
+                  ---
+
+                  <br>
+
+                  ## <ha-icon icon="mdi:database-refresh"></ha-icon> Daten
+              - type: tile
+                entity: sensor.holzhaus_technikraum_abstellkammer_heizung_holzhaus_aussentemperatur
+                name: Jetzt aktualisieren
+                icon: mdi:refresh
+                color: primary
+                hide_state: true
+                tap_action: *aktualisieren
+                icon_tap_action: *aktualisieren
+      # History pop-up, hidden until the button in the graphic is tapped
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: "#verlauf"
+        popup_mode: fit-content
+        button_type: name
+        name: Temperaturverlauf
+        icon: mdi:chart-line
+        cards:
+          # The card title links to the Home Assistant history page
+          - type: history-graph
+            title: Temperaturen (24 h)
+            hours_to_show: 24
+            grid_options:
+              columns: full
+            entities: *temperaturen
+      # Time program pop-ups, opened by the calendar icons
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: "#zeitplan-heizung"
+        button_type: name
+        name: Zeitplan Heizung
+        icon: mdi:calendar-clock
+        cards:
+          - type: custom:vicare-schedule-card
+            kind: heating
+            grid_options:
+              columns: full
+            temperatures:
+              - entity: number.holzhaus_technikraum_abstellkammer_heizung_holzhaus_reduzierte_temperatur
+                name: Reduziert
+                mode: reduced
+              - entity: number.holzhaus_technikraum_abstellkammer_heizung_holzhaus_normaltemperatur
+                name: Normal
+                mode: normal
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: "#zeitplan-warmwasser"
+        button_type: name
+        name: Zeitplan Warmwasser
+        icon: mdi:calendar-clock
+        cards:
+          - type: custom:vicare-schedule-card
+            kind: dhw
+            grid_options:
+              columns: full
+            temperatures:
+              - entity: number.holzhaus_technikraum_abstellkammer_heizung_holzhaus_ww_temperatur
+                name: Warmwasser
+                mode: top
+              - entity: number.holzhaus_technikraum_abstellkammer_heizung_holzhaus_ww_sekundartemperatur
+                name: Zweite Temperatur
+                mode: temp-2
+      # Explanation pop-up, hidden until the button in the graphic is tapped
+      - type: custom:bubble-card
+        card_type: pop-up
+        hash: "#erklaerung"
+        button_type: name
+        name: Was bedeutet die Grafik?
+        icon: mdi:help-circle
+        cards:
+          - type: markdown
+            grid_options:
+              columns: full
+            content: |
+              **Die Temperaturen**
+              - **Draußen:** Außentemperatur an der Wärmepumpe
+              - **Warmwasser:** Wasser im Speicher für Dusche und Küche
+              - **Vorlauf:** Heizwasser auf dem Weg zur Heizung
+              - **Rücklauf:** Heizwasser auf dem Weg zurück
+
+              Die Anzeige wird alle 5 Minuten aktualisiert.
+          # Wide screens: picture next to the text
+          - type: conditional
+            grid_options:
+              columns: full
+            conditions:
+              - condition: screen
+                media_query: "(min-width: 768px)"
+            card:
+              type: vertical-stack
+              cards:
+                - type: horizontal-stack
+                  cards:
+                    - type: picture
+                      alt_text: Pause
+                      image: &bild1 "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20600%20520'%20width='600'%20height='520'%3E%3Crect%20width='600'%20height='520'%20fill='%23e3f2fd'/%3E%3Cpath%20d='M0%20490H600V520H0z'%20fill='%23c5dfb8'/%3E%3Cpath%20d='M205%20140L400%2020L595%20140z'%20fill='%23b5654a'/%3E%3Crect%20x='225'%20y='140'%20width='350'%20height='350'%20fill='%23fffdf7'/%3E%3Cg%20fill='none'%20stroke='%23b0bec5'%20stroke-width='10'%20stroke-linejoin='round'%3E%3Cpath%20d='M160%20312H205V250H265'/%3E%3Cpath%20d='M160%20345H240V400H430V235H450'/%3E%3Cpath%20d='M497%20290V455H200V378H160'/%3E%3C/g%3E%3Cg%20transform='translate(0%20140)'%3E%3Crect%20x='30'%20y='150'%20width='130'%20height='115'%20rx='10'%20fill='%2378909c'/%3E%3Ccircle%20cx='85'%20cy='207'%20r='44'%20fill='%23455a64'/%3E%3Cg%20fill='%2390a4ae'%3E%3Cellipse%20cx='85'%20cy='207'%20rx='38'%20ry='7'/%3E%3Cellipse%20cx='85'%20cy='207'%20rx='7'%20ry='38'/%3E%3C/g%3E%3C/g%3E%3Crect%20x='265'%20y='195'%20width='90'%20height='110'%20rx='18'%20fill='%23bbdefb'%20stroke='%2364b5f6'%20stroke-width='4'/%3E%3Cg%20fill='%23cfd8dc'%20stroke='%2390a4ae'%20stroke-width='2'%3E%3Crect%20x='450'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='469'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='488'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='507'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='526'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3C/g%3E%3Ctext%20x='95'%20y='130'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EDrau%C3%9Fen%3C/text%3E%3Ctext%20x='95'%20y='430'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EW%C3%A4rmepumpe%3C/text%3E%3Ctext%20x='310'%20y='182'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EWarmwasser%3C/text%3E%3Ctext%20x='497'%20y='182'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EHeizung%3C/text%3E%3Ctext%20x='283'%20y='386'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EVorlauf%3C/text%3E%3Ctext%20x='283'%20y='441'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3ER%C3%BCcklauf%3C/text%3E%3C/svg%3E"
+                      tap_action:
+                        action: none
+                    - type: markdown
+                      content: &text1 |
+                        **Pause**
+
+                        Der Ventilator steht und die Leitungen sind grau. Im Moment wird keine Wärme gebraucht. **Das ist normal**, die Wärmepumpe startet von selbst wieder.
+                - type: horizontal-stack
+                  cards:
+                    - type: picture
+                      alt_text: Das Haus wird geheizt
+                      image: &bild2 "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20600%20520'%20width='600'%20height='520'%3E%3Crect%20width='600'%20height='520'%20fill='%23e3f2fd'/%3E%3Cpath%20d='M0%20490H600V520H0z'%20fill='%23c5dfb8'/%3E%3Cpath%20d='M205%20140L400%2020L595%20140z'%20fill='%23b5654a'/%3E%3Crect%20x='225'%20y='140'%20width='350'%20height='350'%20fill='%23fffdf7'/%3E%3Cg%20fill='none'%20stroke='%23b0bec5'%20stroke-width='10'%20stroke-linejoin='round'%3E%3Cpath%20d='M160%20312H205V250H265'/%3E%3Cpath%20d='M160%20345H240V400H430V235H450'/%3E%3Cpath%20d='M497%20290V455H200V378H160'/%3E%3C/g%3E%3Cg%20transform='translate(0%20140)'%3E%3Crect%20x='30'%20y='150'%20width='130'%20height='115'%20rx='10'%20fill='%2378909c'/%3E%3Ccircle%20cx='85'%20cy='207'%20r='44'%20fill='%23455a64'/%3E%3Cg%20fill='%2390a4ae'%3E%3Cellipse%20cx='85'%20cy='207'%20rx='38'%20ry='7'/%3E%3Cellipse%20cx='85'%20cy='207'%20rx='7'%20ry='38'/%3E%3C/g%3E%3C/g%3E%3Crect%20x='265'%20y='195'%20width='90'%20height='110'%20rx='18'%20fill='%23bbdefb'%20stroke='%2364b5f6'%20stroke-width='4'/%3E%3Cg%20fill='%23cfd8dc'%20stroke='%2390a4ae'%20stroke-width='2'%3E%3Crect%20x='450'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='469'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='488'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='507'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='526'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3C/g%3E%3Ctext%20x='95'%20y='130'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EDrau%C3%9Fen%3C/text%3E%3Ctext%20x='95'%20y='430'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EW%C3%A4rmepumpe%3C/text%3E%3Ctext%20x='310'%20y='182'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EWarmwasser%3C/text%3E%3Ctext%20x='497'%20y='182'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EHeizung%3C/text%3E%3Ctext%20x='283'%20y='386'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EVorlauf%3C/text%3E%3Ctext%20x='283'%20y='441'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3ER%C3%BCcklauf%3C/text%3E%3Cg%20transform='translate(0%20140)'%3E%3Ccircle%20cx='85'%20cy='207'%20r='44'%20fill='%232e7d32'/%3E%3Cg%20fill='%23c8e6c9'%3E%3Cellipse%20cx='85'%20cy='207'%20rx='38'%20ry='8'/%3E%3Cellipse%20cx='85'%20cy='207'%20rx='8'%20ry='38'/%3E%3CanimateTransform%20attributeName='transform'%20type='rotate'%20from='0%2085%20207'%20to='360%2085%20207'%20dur='2s'%20repeatCount='indefinite'/%3E%3C/g%3E%3C/g%3E%3Cpath%20d='M160%20345H240V400H430V235H450'%20fill='none'%20stroke='%23e53935'%20stroke-width='10'%20stroke-linejoin='round'/%3E%3Cpath%20d='M160%20345H240V400H430V235H450'%20fill='none'%20stroke='%23fff'%20stroke-width='4'%20stroke-dasharray='8%2016'%20stroke-linejoin='round'%3E%3Canimate%20attributeName='stroke-dashoffset'%20from='24'%20to='0'%20dur='1s'%20repeatCount='indefinite'/%3E%3C/path%3E%3Cpath%20d='M497%20290V455H200V378H160'%20fill='none'%20stroke='%231e88e5'%20stroke-width='10'%20stroke-linejoin='round'/%3E%3Cpath%20d='M497%20290V455H200V378H160'%20fill='none'%20stroke='%23fff'%20stroke-width='4'%20stroke-dasharray='8%2016'%20stroke-linejoin='round'%3E%3Canimate%20attributeName='stroke-dashoffset'%20from='24'%20to='0'%20dur='1s'%20repeatCount='indefinite'/%3E%3C/path%3E%3C/svg%3E"
+                      tap_action:
+                        action: none
+                    - type: markdown
+                      content: &text2 |
+                        **Das Haus wird geheizt**
+
+                        Der Ventilator dreht sich. Warmes Wasser fließt zur Heizung (**rot**) und kommt abgekühlt zurück (**blau**). Steht der Ventilator dabei, läuft nur die Umwälzpumpe.
+                - type: horizontal-stack
+                  cards:
+                    - type: picture
+                      alt_text: Warmwasser wird aufgeheizt
+                      image: &bild3 "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20600%20520'%20width='600'%20height='520'%3E%3Crect%20width='600'%20height='520'%20fill='%23e3f2fd'/%3E%3Cpath%20d='M0%20490H600V520H0z'%20fill='%23c5dfb8'/%3E%3Cpath%20d='M205%20140L400%2020L595%20140z'%20fill='%23b5654a'/%3E%3Crect%20x='225'%20y='140'%20width='350'%20height='350'%20fill='%23fffdf7'/%3E%3Cg%20fill='none'%20stroke='%23b0bec5'%20stroke-width='10'%20stroke-linejoin='round'%3E%3Cpath%20d='M160%20312H205V250H265'/%3E%3Cpath%20d='M160%20345H240V400H430V235H450'/%3E%3Cpath%20d='M497%20290V455H200V378H160'/%3E%3C/g%3E%3Cg%20transform='translate(0%20140)'%3E%3Crect%20x='30'%20y='150'%20width='130'%20height='115'%20rx='10'%20fill='%2378909c'/%3E%3Ccircle%20cx='85'%20cy='207'%20r='44'%20fill='%23455a64'/%3E%3Cg%20fill='%2390a4ae'%3E%3Cellipse%20cx='85'%20cy='207'%20rx='38'%20ry='7'/%3E%3Cellipse%20cx='85'%20cy='207'%20rx='7'%20ry='38'/%3E%3C/g%3E%3C/g%3E%3Crect%20x='265'%20y='195'%20width='90'%20height='110'%20rx='18'%20fill='%23bbdefb'%20stroke='%2364b5f6'%20stroke-width='4'/%3E%3Cg%20fill='%23cfd8dc'%20stroke='%2390a4ae'%20stroke-width='2'%3E%3Crect%20x='450'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='469'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='488'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='507'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='526'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3C/g%3E%3Ctext%20x='95'%20y='130'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EDrau%C3%9Fen%3C/text%3E%3Ctext%20x='95'%20y='430'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EW%C3%A4rmepumpe%3C/text%3E%3Ctext%20x='310'%20y='182'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EWarmwasser%3C/text%3E%3Ctext%20x='497'%20y='182'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EHeizung%3C/text%3E%3Ctext%20x='283'%20y='386'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EVorlauf%3C/text%3E%3Ctext%20x='283'%20y='441'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3ER%C3%BCcklauf%3C/text%3E%3Cg%20transform='translate(0%20140)'%3E%3Ccircle%20cx='85'%20cy='207'%20r='44'%20fill='%232e7d32'/%3E%3Cg%20fill='%23c8e6c9'%3E%3Cellipse%20cx='85'%20cy='207'%20rx='38'%20ry='8'/%3E%3Cellipse%20cx='85'%20cy='207'%20rx='8'%20ry='38'/%3E%3CanimateTransform%20attributeName='transform'%20type='rotate'%20from='0%2085%20207'%20to='360%2085%20207'%20dur='2s'%20repeatCount='indefinite'/%3E%3C/g%3E%3C/g%3E%3Cpath%20d='M160%20312H205V250H265'%20fill='none'%20stroke='%23fb8c00'%20stroke-width='10'%20stroke-linejoin='round'/%3E%3Cpath%20d='M160%20312H205V250H265'%20fill='none'%20stroke='%23fff'%20stroke-width='4'%20stroke-dasharray='8%2016'%20stroke-linejoin='round'%3E%3Canimate%20attributeName='stroke-dashoffset'%20from='24'%20to='0'%20dur='1s'%20repeatCount='indefinite'/%3E%3C/path%3E%3C/svg%3E"
+                      tap_action:
+                        action: none
+                    - type: markdown
+                      content: &text3 |
+                        **Warmwasser wird aufgeheizt**
+
+                        Die Leitung zum Speicher ist **orange**. Die Wärmepumpe erwärmt das Wasser für Dusche und Küche.
+                - type: horizontal-stack
+                  cards:
+                    - type: picture
+                      alt_text: Warmwasser-Boost
+                      image: &bild4 "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20600%20520'%20width='600'%20height='520'%3E%3Crect%20width='600'%20height='520'%20fill='%23e3f2fd'/%3E%3Cpath%20d='M0%20490H600V520H0z'%20fill='%23c5dfb8'/%3E%3Cpath%20d='M205%20140L400%2020L595%20140z'%20fill='%23b5654a'/%3E%3Crect%20x='225'%20y='140'%20width='350'%20height='350'%20fill='%23fffdf7'/%3E%3Cg%20fill='none'%20stroke='%23b0bec5'%20stroke-width='10'%20stroke-linejoin='round'%3E%3Cpath%20d='M160%20312H205V250H265'/%3E%3Cpath%20d='M160%20345H240V400H430V235H450'/%3E%3Cpath%20d='M497%20290V455H200V378H160'/%3E%3C/g%3E%3Cg%20transform='translate(0%20140)'%3E%3Crect%20x='30'%20y='150'%20width='130'%20height='115'%20rx='10'%20fill='%2378909c'/%3E%3Ccircle%20cx='85'%20cy='207'%20r='44'%20fill='%23455a64'/%3E%3Cg%20fill='%2390a4ae'%3E%3Cellipse%20cx='85'%20cy='207'%20rx='38'%20ry='7'/%3E%3Cellipse%20cx='85'%20cy='207'%20rx='7'%20ry='38'/%3E%3C/g%3E%3C/g%3E%3Crect%20x='265'%20y='195'%20width='90'%20height='110'%20rx='18'%20fill='%23bbdefb'%20stroke='%2364b5f6'%20stroke-width='4'/%3E%3Cg%20fill='%23cfd8dc'%20stroke='%2390a4ae'%20stroke-width='2'%3E%3Crect%20x='450'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='469'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='488'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='507'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='526'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3C/g%3E%3Ctext%20x='95'%20y='130'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EDrau%C3%9Fen%3C/text%3E%3Ctext%20x='95'%20y='430'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EW%C3%A4rmepumpe%3C/text%3E%3Ctext%20x='310'%20y='182'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EWarmwasser%3C/text%3E%3Ctext%20x='497'%20y='182'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EHeizung%3C/text%3E%3Ctext%20x='283'%20y='386'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EVorlauf%3C/text%3E%3Ctext%20x='283'%20y='441'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3ER%C3%BCcklauf%3C/text%3E%3Cg%20transform='translate(0%20140)'%3E%3Ccircle%20cx='85'%20cy='207'%20r='44'%20fill='%232e7d32'/%3E%3Cg%20fill='%23c8e6c9'%3E%3Cellipse%20cx='85'%20cy='207'%20rx='38'%20ry='8'/%3E%3Cellipse%20cx='85'%20cy='207'%20rx='8'%20ry='38'/%3E%3CanimateTransform%20attributeName='transform'%20type='rotate'%20from='0%2085%20207'%20to='360%2085%20207'%20dur='2s'%20repeatCount='indefinite'/%3E%3C/g%3E%3C/g%3E%3Cpath%20d='M160%20312H205V250H265'%20fill='none'%20stroke='%23fb8c00'%20stroke-width='10'%20stroke-linejoin='round'/%3E%3Cpath%20d='M160%20312H205V250H265'%20fill='none'%20stroke='%23fff'%20stroke-width='4'%20stroke-dasharray='8%2016'%20stroke-linejoin='round'%3E%3Canimate%20attributeName='stroke-dashoffset'%20from='24'%20to='0'%20dur='1s'%20repeatCount='indefinite'/%3E%3C/path%3E%3Crect%20x='265'%20y='195'%20width='90'%20height='110'%20rx='18'%20fill='none'%20stroke='%23f4511e'%20stroke-width='6'%3E%3Canimate%20attributeName='stroke-opacity'%20values='1;.25;1'%20dur='1.6s'%20repeatCount='indefinite'/%3E%3C/rect%3E%3Crect%20x='272'%20y='314'%20width='76'%20height='30'%20rx='15'%20fill='%23f4511e'/%3E%3Ctext%20x='310'%20y='336'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20font-weight='bold'%20fill='%23fff'%3EBoost%3C/text%3E%3C/svg%3E"
+                      tap_action:
+                        action: none
+                    - type: markdown
+                      content: &text4 |
+                        **Warmwasser-Boost**
+
+                        Der Speicher pulsiert und **Boost** erscheint. Das Wasser wird einmalig außer der Reihe aufgeheizt, zum Beispiel per Knopf „Jetzt aufheizen“ oder durch evcc bei viel Sonnenstrom.
+                - type: horizontal-stack
+                  cards:
+                    - type: picture
+                      alt_text: Abtauen
+                      image: &bild5 "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20600%20520'%20width='600'%20height='520'%3E%3Crect%20width='600'%20height='520'%20fill='%23e3f2fd'/%3E%3Cpath%20d='M0%20490H600V520H0z'%20fill='%23c5dfb8'/%3E%3Cpath%20d='M205%20140L400%2020L595%20140z'%20fill='%23b5654a'/%3E%3Crect%20x='225'%20y='140'%20width='350'%20height='350'%20fill='%23fffdf7'/%3E%3Cg%20fill='none'%20stroke='%23b0bec5'%20stroke-width='10'%20stroke-linejoin='round'%3E%3Cpath%20d='M160%20312H205V250H265'/%3E%3Cpath%20d='M160%20345H240V400H430V235H450'/%3E%3Cpath%20d='M497%20290V455H200V378H160'/%3E%3C/g%3E%3Cg%20transform='translate(0%20140)'%3E%3Crect%20x='30'%20y='150'%20width='130'%20height='115'%20rx='10'%20fill='%2378909c'/%3E%3Ccircle%20cx='85'%20cy='207'%20r='44'%20fill='%23455a64'/%3E%3Cg%20fill='%2390a4ae'%3E%3Cellipse%20cx='85'%20cy='207'%20rx='38'%20ry='7'/%3E%3Cellipse%20cx='85'%20cy='207'%20rx='7'%20ry='38'/%3E%3C/g%3E%3C/g%3E%3Crect%20x='265'%20y='195'%20width='90'%20height='110'%20rx='18'%20fill='%23bbdefb'%20stroke='%2364b5f6'%20stroke-width='4'/%3E%3Cg%20fill='%23cfd8dc'%20stroke='%2390a4ae'%20stroke-width='2'%3E%3Crect%20x='450'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='469'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='488'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='507'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='526'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3C/g%3E%3Ctext%20x='95'%20y='130'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EDrau%C3%9Fen%3C/text%3E%3Ctext%20x='95'%20y='430'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EW%C3%A4rmepumpe%3C/text%3E%3Ctext%20x='310'%20y='182'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EWarmwasser%3C/text%3E%3Ctext%20x='497'%20y='182'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EHeizung%3C/text%3E%3Ctext%20x='283'%20y='386'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EVorlauf%3C/text%3E%3Ctext%20x='283'%20y='441'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3ER%C3%BCcklauf%3C/text%3E%3Cg%20transform='translate(0%20140)'%3E%3Crect%20x='30'%20y='150'%20width='130'%20height='115'%20rx='10'%20fill='%23e1f5fe'%20opacity='.55'/%3E%3Cellipse%20cx='48'%20cy='158'%20rx='9'%20ry='12'%20fill='%23fff'%20stroke='%2390caf9'%3E%3Canimate%20attributeName='cy'%20values='158;258'%20dur='3s'%20begin='-0s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='rx'%20values='9;3'%20dur='3s'%20begin='-0s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='ry'%20values='12;5'%20dur='3s'%20begin='-0s'%20repeatCount='indefinite'/%3E%3C/ellipse%3E%3Cellipse%20cx='75'%20cy='158'%20rx='11'%20ry='14'%20fill='%23fff'%20stroke='%2390caf9'%3E%3Canimate%20attributeName='cy'%20values='158;258'%20dur='3s'%20begin='-1.3s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='rx'%20values='11;3'%20dur='3s'%20begin='-1.3s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='ry'%20values='14;5'%20dur='3s'%20begin='-1.3s'%20repeatCount='indefinite'/%3E%3C/ellipse%3E%3Cellipse%20cx='100'%20cy='158'%20rx='8'%20ry='11'%20fill='%23fff'%20stroke='%2390caf9'%3E%3Canimate%20attributeName='cy'%20values='158;258'%20dur='3s'%20begin='-0.6s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='rx'%20values='8;3'%20dur='3s'%20begin='-0.6s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='ry'%20values='11;5'%20dur='3s'%20begin='-0.6s'%20repeatCount='indefinite'/%3E%3C/ellipse%3E%3Cellipse%20cx='122'%20cy='158'%20rx='10'%20ry='13'%20fill='%23fff'%20stroke='%2390caf9'%3E%3Canimate%20attributeName='cy'%20values='158;258'%20dur='3s'%20begin='-1.9s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='rx'%20values='10;3'%20dur='3s'%20begin='-1.9s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='ry'%20values='13;5'%20dur='3s'%20begin='-1.9s'%20repeatCount='indefinite'/%3E%3C/ellipse%3E%3Cellipse%20cx='145'%20cy='158'%20rx='8'%20ry='11'%20fill='%23fff'%20stroke='%2390caf9'%3E%3Canimate%20attributeName='cy'%20values='158;258'%20dur='3s'%20begin='-2.5s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='rx'%20values='8;3'%20dur='3s'%20begin='-2.5s'%20repeatCount='indefinite'/%3E%3Canimate%20attributeName='ry'%20values='11;5'%20dur='3s'%20begin='-2.5s'%20repeatCount='indefinite'/%3E%3C/ellipse%3E%3Cpath%20d='M24%20156Q26%20138%2048%20142Q60%20128%2082%20138Q102%20126%20122%20139Q146%20132%20166%20156Q156%20166%20146%20157Q134%20172%20122%20158Q108%20168%2096%20157Q82%20172%2070%20158Q56%20168%2046%20157Q34%20166%2024%20156z'%20fill='%23fff'%20stroke='%2390caf9'%20stroke-width='2'/%3E%3Ccircle%20cx='50'%20cy='266'%20r='4'%20fill='%2342a5f5'%3E%3Canimate%20attributeName='cy'%20values='266;346'%20dur='1.4s'%20begin='-0s'%20repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle%20cx='95'%20cy='266'%20r='4'%20fill='%2342a5f5'%3E%3Canimate%20attributeName='cy'%20values='266;346'%20dur='1.4s'%20begin='-0.5s'%20repeatCount='indefinite'/%3E%3C/circle%3E%3Ccircle%20cx='140'%20cy='266'%20r='4'%20fill='%2342a5f5'%3E%3Canimate%20attributeName='cy'%20values='266;346'%20dur='1.4s'%20begin='-0.9s'%20repeatCount='indefinite'/%3E%3C/circle%3E%3Crect%20x='42'%20y='297'%20width='106'%20height='28'%20rx='14'%20fill='%231e88e5'/%3E%3Ctext%20x='95'%20y='317'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='18'%20fill='%23fff'%3Etaut%20ab%3C/text%3E%3C/g%3E%3C/svg%3E"
+                      tap_action:
+                        action: none
+                    - type: markdown
+                      content: &text5 |
+                        **Abtauen**
+
+                        Schnee rutscht vom Gerät und **taut ab** erscheint. Bei Kälte bildet sich außen Eis, das die Wärmepumpe selbst entfernt. **Das ist normal** und dauert meist nur wenige Minuten.
+                - type: horizontal-stack
+                  cards:
+                    - type: picture
+                      alt_text: Keine aktuellen Daten
+                      image: &bild6 "data:image/svg+xml;charset=utf-8,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20600%20520'%20width='600'%20height='520'%3E%3Crect%20width='600'%20height='520'%20fill='%23e3f2fd'/%3E%3Cpath%20d='M0%20490H600V520H0z'%20fill='%23c5dfb8'/%3E%3Cpath%20d='M205%20140L400%2020L595%20140z'%20fill='%23b5654a'/%3E%3Crect%20x='225'%20y='140'%20width='350'%20height='350'%20fill='%23fffdf7'/%3E%3Cg%20fill='none'%20stroke='%23b0bec5'%20stroke-width='10'%20stroke-linejoin='round'%3E%3Cpath%20d='M160%20312H205V250H265'/%3E%3Cpath%20d='M160%20345H240V400H430V235H450'/%3E%3Cpath%20d='M497%20290V455H200V378H160'/%3E%3C/g%3E%3Cg%20transform='translate(0%20140)'%3E%3Crect%20x='30'%20y='150'%20width='130'%20height='115'%20rx='10'%20fill='%2378909c'/%3E%3Ccircle%20cx='85'%20cy='207'%20r='44'%20fill='%23455a64'/%3E%3Cg%20fill='%2390a4ae'%3E%3Cellipse%20cx='85'%20cy='207'%20rx='38'%20ry='7'/%3E%3Cellipse%20cx='85'%20cy='207'%20rx='7'%20ry='38'/%3E%3C/g%3E%3C/g%3E%3Crect%20x='265'%20y='195'%20width='90'%20height='110'%20rx='18'%20fill='%23bbdefb'%20stroke='%2364b5f6'%20stroke-width='4'/%3E%3Cg%20fill='%23cfd8dc'%20stroke='%2390a4ae'%20stroke-width='2'%3E%3Crect%20x='450'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='469'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='488'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='507'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3Crect%20x='526'%20y='205'%20width='17'%20height='85'%20rx='6'/%3E%3C/g%3E%3Ctext%20x='95'%20y='130'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EDrau%C3%9Fen%3C/text%3E%3Ctext%20x='95'%20y='430'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EW%C3%A4rmepumpe%3C/text%3E%3Ctext%20x='310'%20y='182'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EWarmwasser%3C/text%3E%3Ctext%20x='497'%20y='182'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EHeizung%3C/text%3E%3Ctext%20x='283'%20y='386'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3EVorlauf%3C/text%3E%3Ctext%20x='283'%20y='441'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='20'%20fill='%23455a64'%3ER%C3%BCcklauf%3C/text%3E%3Cg%20transform='translate(0%2065)'%3E%3Crect%20x='140'%20y='165'%20width='320'%20height='60'%20rx='30'%20fill='%23c62828'/%3E%3Ctext%20x='300'%20y='203'%20text-anchor='middle'%20font-family='sans-serif'%20font-size='24'%20fill='%23fff'%3EKeine%20aktuellen%20Daten%3C/text%3E%3C/g%3E%3C/svg%3E"
+                      tap_action:
+                        action: none
+                    - type: markdown
+                      content: &text6 |
+                        **Keine aktuellen Daten**
+
+                        Home Assistant bekommt gerade keine Werte von Viessmann. Die Heizung selbst kann trotzdem normal laufen. Bleibt der Hinweis länger, bitte Bescheid geben.
+          # Phones: picture and text joined into one box (needs card-mod)
+          - type: conditional
+            grid_options:
+              columns: full
+            conditions:
+              - condition: screen
+                media_query: "(max-width: 767px)"
+            card:
+              type: vertical-stack
+              cards:
+                - type: vertical-stack
+                  cards:
+                    - type: picture
+                      image: *bild1
+                      tap_action:
+                        action: none
+                      card_mod:
+                        style: &oben |
+                          ha-card {
+                            border-bottom: none;
+                            border-bottom-left-radius: 0;
+                            border-bottom-right-radius: 0;
+                          }
+                    - type: markdown
+                      content: *text1
+                      card_mod:
+                        style: &unten |
+                          ha-card {
+                            margin-top: calc(-1 * var(--vertical-stack-card-gap, 8px));
+                            margin-bottom: 12px;
+                            border-top: none;
+                            border-top-left-radius: 0;
+                            border-top-right-radius: 0;
+                          }
+                - type: vertical-stack
+                  cards:
+                    - type: picture
+                      image: *bild2
+                      tap_action:
+                        action: none
+                      card_mod:
+                        style: *oben
+                    - type: markdown
+                      content: *text2
+                      card_mod:
+                        style: *unten
+                - type: vertical-stack
+                  cards:
+                    - type: picture
+                      image: *bild3
+                      tap_action:
+                        action: none
+                      card_mod:
+                        style: *oben
+                    - type: markdown
+                      content: *text3
+                      card_mod:
+                        style: *unten
+                - type: vertical-stack
+                  cards:
+                    - type: picture
+                      image: *bild4
+                      tap_action:
+                        action: none
+                      card_mod:
+                        style: *oben
+                    - type: markdown
+                      content: *text4
+                      card_mod:
+                        style: *unten
+                - type: vertical-stack
+                  cards:
+                    - type: picture
+                      image: *bild5
+                      tap_action:
+                        action: none
+                      card_mod:
+                        style: *oben
+                    - type: markdown
+                      content: *text5
+                      card_mod:
+                        style: *unten
+                - type: vertical-stack
+                  cards:
+                    - type: picture
+                      image: *bild6
+                      tap_action:
+                        action: none
+                      card_mod:
+                        style: *oben
+                    - type: markdown
+                      content: *text6
+                      card_mod:
+                        style: *unten
